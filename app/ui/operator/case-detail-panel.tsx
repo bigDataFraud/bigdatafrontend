@@ -9,7 +9,7 @@ import { TriggeredRules } from "./triggered-rules";
 export function CaseDetailPanel({ detail, error }: { detail: CaseDetail | null; error: string }) {
   return <Panel title="Detalle del caso" className="case-detail-panel">
     {error ? <p className="form-message error" role="alert">{error}</p> : detail ? <>
-      <div className="case-summary"><div><h3>{detail.id.slice(0, 8)}</h3><CaseStateBadge state={detail.estado} /></div><div className="case-risk"><span>Puntaje de riesgo</span><RiskBadge score={detail.transaccion.prediccion?.puntajeRiesgo ?? null} /></div></div>
+      <div className="case-summary"><div><h3>{detail.id.slice(0, 8)}</h3><CaseStateBadge state={detail.estado} /></div><div className="case-risk">{detail.transaccion.prediccion?.origenDecision === "reglas" ? <span>Detectada por regla crítica</span> : <><span>Puntaje de riesgo</span><RiskBadge score={detail.transaccion.prediccion?.puntajeRiesgo ?? null} /></>}</div></div>
       <p className="case-full-id">ID del caso: {detail.id}</p>
       <TransactionFacts transaction={detail.transaccion} />
       <TriggeredRules prediction={detail.transaccion.prediccion} />

@@ -6,6 +6,7 @@ import { Pagination } from "../admin/pagination";
 import { useResourcePolling } from "../use-resource-polling";
 import { RetryTransactionForm } from "./retry-transaction-form";
 import { TransactionBadge } from "./transaction-badge";
+import { PredictionSummary } from "../prediction-summary";
 
 const hasPending = (data: TransactionsPage) => data.items.some((item) => item.estadoAnalisis === "pendiente");
 
@@ -19,7 +20,7 @@ export function TransactionsTable({ initial, query }: { initial: TransactionsPag
         <tbody>{data.items.map((item) => <tr key={item.id}>
           <th scope="row">{item.id}</th><td><time dateTime={item.fechaHora}>{formatCaseDate(item.fechaHora)}</time></td><td>{item.comercio.nombre}</td><td>{formatCOP(item.monto)}</td>
           <td><div className="transaction-outcome"><TransactionBadge transaction={item} />{canRetry(item) && <RetryTransactionForm key={`${item.id}:${item.estadoAnalisis}`} id={item.id} />}</div>
-            {(item.errorAnalisis || item.prediccion) && <details className="transaction-row-details"><summary>Detalles</summary>{item.errorAnalisis && <p>Código de error: {item.errorAnalisis}</p>}{item.prediccion && <p>Riesgo: {new Intl.NumberFormat("es-CO", { maximumFractionDigits: 4 }).format(item.prediccion.puntajeRiesgo)} · Modelo: {item.prediccion.versionModelo}</p>}</details>}
+            {(item.errorAnalisis || item.prediccion) && <details className="transaction-row-details"><summary>Detalles</summary>{item.errorAnalisis && <p>Código de error: {item.errorAnalisis}</p>}{item.prediccion && <PredictionSummary prediction={item.prediccion} />}</details>}
           </td>
         </tr>)}</tbody>
       </table>

@@ -456,6 +456,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8eafff; outline-
 .new-transaction-panel > .panel-heading > svg { width: 22px; height: 22px; }
 .new-transaction-panel .panel-heading h2 { font-size: 17px; }
 .new-transaction-panel .panel-heading p { font-size: 11px; line-height: 17px; margin-top: 8px; }
+.rules-toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.create-rule-form { display: grid; gap: 16px; }
+.create-rule-form .field-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.create-rule-form select { width: 100%; padding: 9px 10px; border: 1px solid #c6d0df; border-radius: 6px; background: white; color: var(--foreground); font-size: 13px; }
+.create-rule-form .field-hint { margin: 6px 0 0; line-height: 1.5; }
 .new-transaction-form { display: grid; gap: 15px; }
 .new-transaction-form .field-label { font-size: 12px; font-weight: 600; }
 .new-transaction-form input[readonly] { background: #eaf0f5; color: #465570; }

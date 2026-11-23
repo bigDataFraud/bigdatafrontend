@@ -20,7 +20,7 @@ const rule = {
   id, nombre: "Monto alto", tipo: "MONTO_MAYOR", parametros: { valor: 10000000 }, severidad: "alta", activa: false,
 };
 
-function harness({ role = "ADMINISTRADOR", token = "jwt", rules = [rule], putStatus = 200, offline = false } = {}) {
+function harness({ role = "ADMINISTRADOR", token = "jwt", rules = [rule], putStatus = 200, postStatus = 201, postOverride = {}, offline = false } = {}) {
   const requests = [], revalidated = [];
   const shared = {
     process: { env: { API_BASE_URL: "http://backend.test" } },
@@ -30,7 +30,10 @@ function harness({ role = "ADMINISTRADOR", token = "jwt", rules = [rule], putSta
       let status = 200;
       let body;
       if (url.endsWith("/auth/me")) body = { id: "admin-1", email: "person@example.com", rol: role };
-      else if (options.method === "PUT") {
+      else if (options.method === "POST") {
+        status = postStatus;
+        body = { id, ...JSON.parse(options.body), ...postOverride };
+      } else if (options.method === "PUT") {
         status = putStatus;
         body = url.endsWith("/admin/umbral")
           ? { id: 1, ...JSON.parse(options.body) }
@@ -102,7 +105,7 @@ test("threshold rejects empty, nonnumeric and out-of-range values before mutatio
 
 test("every mutation checks the current administrator role", async () => {
   for (const role of ["USUARIO_FINAL", "OPERADOR"]) {
-    for (const action of ["saveThreshold", "toggleRule"]) {
+    for (const action of ["saveThreshold", "toggleRule", "createRule"]) {
       const { invoke, requests } = harness({ role });
       const result = await invoke(action, { umbral: "0.5", id, activa: "true" });
       assert.equal(result.status, "error");
@@ -184,4 +187,69 @@ test("configuration loads documented endpoints and preserves an empty rule catal
   assert.deepEqual(requests.map((r) => r.url).sort(), [
     "http://backend.test/admin/reglas", "http://backend.test/admin/umbral",
   ]);
+});
+
+const newRule = { nombre: " Monto alto ", tipo: "MONTO_MAYOR", valor: "1000000,50", severidad: "alta", activa: "false" };
+
+test("rule creation posts the exact documented contract, trims the name and refreshes the catalog", async () => {
+  const { invoke, requests, revalidated } = harness();
+  const result = await invoke("createRule", { ...newRule, id: "forged", actorId: "forged", parametros: '{"other":1}' });
+  assert.equal(result.status, "success");
+  const post = requests.find((request) => request.options.method === "POST");
+  assert.equal(post.url, "http://backend.test/admin/reglas");
+  assert.deepEqual(JSON.parse(post.options.body), {
+    nombre: "Monto alto", tipo: "MONTO_MAYOR", parametros: { valor: 1000000.5 }, severidad: "alta", activa: false,
+  });
+  assert.deepEqual(revalidated, ["/admin/deteccion"]);
+});
+
+test("creation supports all severities, ratio rules and explicit activation", async () => {
+  for (const severidad of ["informativa", "alta", "critica"]) {
+    const { invoke, requests } = harness();
+    assert.equal((await invoke("createRule", { ...newRule, tipo: "RATIO_PROMEDIO_30D_MAYOR", valor: "2.5", severidad, activa: "true" })).status, "success");
+    assert.deepEqual(JSON.parse(requests[1].options.body), {
+      nombre: "Monto alto", tipo: "RATIO_PROMEDIO_30D_MAYOR", parametros: { valor: 2.5 }, severidad, activa: true,
+    });
+  }
+});
+
+test("first category sends empty parameters even if a previous numeric value is submitted", async () => {
+  const { invoke, requests } = harness();
+  assert.equal((await invoke("createRule", { ...newRule, tipo: "PRIMERA_CATEGORIA", valor: "forged" })).status, "success");
+  assert.deepEqual(JSON.parse(requests[1].options.body).parametros, {});
+});
+
+test("invalid names, enums, numeric parameters and states never create rules", async () => {
+  for (const fields of [
+    { nombre: "" }, { nombre: " ".repeat(3) }, { nombre: "x".repeat(121) },
+    { tipo: "UNKNOWN" }, { tipo: "toString" }, { severidad: "media" }, { severidad: "__proto__" },
+    { activa: "on" }, { valor: "" }, { valor: "0" }, { valor: "-1" },
+    { valor: "NaN" }, { valor: "Infinity" }, { valor: "1e3" }, { valor: "1.000,50" }, { valor: "9".repeat(400) },
+  ]) {
+    const { invoke, requests, revalidated } = harness();
+    assert.equal((await invoke("createRule", { ...newRule, ...fields })).status, "error");
+    assert.equal(requests.filter((request) => request.options.method === "POST").length, 0);
+    assert.equal(revalidated.length, 0);
+  }
+});
+
+test("creation requires a session and never retries uncertain or rejected requests", async () => {
+  const missing = harness({ token: null });
+  await assert.rejects(missing.invoke("createRule", newRule), /REDIRECT:\//);
+  assert.equal(missing.requests.length, 0);
+  for (const postStatus of [200, 400, 401, 403, 409, 429, 500]) {
+    const { invoke, requests, revalidated } = harness({ postStatus });
+    if (postStatus === 401) await assert.rejects(invoke("createRule", newRule), /REDIRECT:\//);
+    else assert.equal((await invoke("createRule", newRule)).status, "error");
+    assert.equal(requests.filter((request) => request.options.method === "POST").length, 1);
+    assert.equal(revalidated.length, 0);
+  }
+});
+
+test("creation does not confirm mismatched or malformed backend responses", async () => {
+  for (const postOverride of [{ id: "invalid" }, { activa: true }, { nombre: "different" }, { parametros: { valor: 1 } }]) {
+    const { invoke, revalidated } = harness({ postOverride });
+    assert.equal((await invoke("createRule", newRule)).status, "error");
+    assert.equal(revalidated.length, 0);
+  }
 });

@@ -1,3 +1,5 @@
+import { parsePrediction, type Prediction } from "./prediction";
+
 export type AnalysisState = "pendiente" | "analizada" | "error";
 export type TransactionFilter = "" | "Sospechosa" | "Sin alerta" | "pendiente" | "error";
 export type Merchant = { id: string; nombre: string; categoria: string };
@@ -6,7 +8,7 @@ export type Transaction = {
   id: string; clienteId: string; comercioId: string; monto: string; fechaHora: string; categoria: string;
   canal: string; origen: string; estadoAnalisis: AnalysisState; errorAnalisis: string | null;
   comercio: Merchant;
-  prediccion: { resultado: "Sospechosa" | "Sin alerta"; puntajeRiesgo: number; versionModelo: string } | null;
+  prediccion: Prediction | null;
 };
 export type TransactionsPage = { items: Transaction[]; total: number; page: number; limit: number };
 export type TransactionsQuery = { page: number; limit: number; buscar: string; filtro: TransactionFilter; desde: string; hasta: string };
@@ -100,14 +102,7 @@ export function parseTransaction(value: unknown): Transaction {
     (item.errorAnalisis !== null && typeof item.errorAnalisis !== "string")) throw new Error("Invalid transaction");
   const comercio = parseMerchant(item.comercio);
   if (comercio.id !== item.comercioId) throw new Error("Invalid transaction merchant");
-  let prediccion: Transaction["prediccion"] = null;
-  if (item.prediccion !== null) {
-    const prediction = item.prediccion;
-    if (!prediction || !["Sospechosa", "Sin alerta"].includes(prediction.resultado) ||
-      typeof prediction.puntajeRiesgo !== "number" || !Number.isFinite(prediction.puntajeRiesgo) ||
-      prediction.puntajeRiesgo < 0 || prediction.puntajeRiesgo > 1 || typeof prediction.versionModelo !== "string") throw new Error("Invalid prediction");
-    prediccion = { resultado: prediction.resultado, puntajeRiesgo: prediction.puntajeRiesgo, versionModelo: prediction.versionModelo };
-  }
+  const prediccion = parsePrediction(item.prediccion);
   return { id: item.id, clienteId: item.clienteId, comercioId: item.comercioId, monto: item.monto, fechaHora: item.fechaHora,
     categoria: item.categoria, canal: item.canal, origen: item.origen, estadoAnalisis: item.estadoAnalisis,
     errorAnalisis: item.errorAnalisis, comercio, prediccion };

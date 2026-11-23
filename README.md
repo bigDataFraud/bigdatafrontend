@@ -77,9 +77,23 @@ datos del backend.
 - Severidades admitidas: Informativa, Alta y Crítica. No existe «Media» en el
   contrato. No se crean reglas ni límites de negocio de ejemplo cuando el
   catálogo está vacío.
+- «Crear regla» abre un formulario conectado a `POST /admin/reglas` (HTTP 201).
+  Solicita nombre (1–120 caracteres recortados), tipo, severidad y estado inicial,
+  desactivado por defecto. Para monto y ratio requiere un número finito >0,
+  enviado como `parametros.valor`; primera categoría envía `parametros:{}`.
+  Solo se envían `{ nombre, tipo, parametros, severidad, activa }`.
+- Las reglas activas se evalúan antes del modelo. Si se cumple una crítica,
+  decide «Sospechosa» y abre caso sin consultar IA. Informativas y altas se
+  conservan como evidencia, sin forzar el resultado. El formulario explica
+  estos efectos antes de crear la regla.
 - Los cambios se confirman con la API y refrescan la configuración. No hay
   reintentos automáticos de escritura; ante una respuesta incierta se indica
   recargar para verificar antes de repetir la operación.
+- Las decisiones `origenDecision:"reglas"` aceptan puntaje, versión y umbral
+  nulos y conservan las reglas históricas. Transacciones y alertas muestran
+  «Detectada por regla crítica», sin inventar riesgo 0 ni versión de IA.
+  Un parser compartido valida ambos orígenes; las decisiones de modelo siguen
+  exigiendo puntaje real y versión. Nulos sin origen de reglas válido se rechazan.
 
 ## Gestión de usuarios
 

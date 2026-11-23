@@ -1,5 +1,13 @@
 export type RuleType = "MONTO_MAYOR" | "RATIO_PROMEDIO_30D_MAYOR" | "PRIMERA_CATEGORIA";
 export type RuleSeverity = "informativa" | "alta" | "critica";
+export const ruleTypeLabels: Record<RuleType, string> = {
+  MONTO_MAYOR: "Monto mayor",
+  RATIO_PROMEDIO_30D_MAYOR: "Múltiplo del promedio de 30 días",
+  PRIMERA_CATEGORIA: "Primera vez en una categoría",
+};
+export const ruleSeverityLabels: Record<RuleSeverity, string> = {
+  informativa: "Informativa", alta: "Alta", critica: "Crítica",
+};
 export type DetectionRule = {
   id: string;
   nombre: string;
@@ -11,6 +19,26 @@ export type DetectionRule = {
 
 export function isRuleId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+export function newRulePayload(data: FormData): Omit<DetectionRule, "id"> {
+  const rawName = data.get("nombre");
+  if (typeof rawName !== "string" || !rawName.trim() || rawName.trim().length > 120) throw new Error("Ingresa un nombre de entre 1 y 120 caracteres.");
+  const tipo = data.get("tipo");
+  if (typeof tipo !== "string" || !Object.hasOwn(ruleTypeLabels, tipo)) throw new Error("Selecciona un tipo de regla válido.");
+  const severidad = data.get("severidad");
+  if (typeof severidad !== "string" || !Object.hasOwn(ruleSeverityLabels, severidad)) throw new Error("Selecciona una severidad válida.");
+  const active = data.get("activa");
+  if (active !== "true" && active !== "false") throw new Error("El estado de la regla no es válido.");
+  const parametros: { valor?: number } = {};
+  if (tipo !== "PRIMERA_CATEGORIA") {
+    const rawValue = data.get("valor");
+    if (typeof rawValue !== "string" || !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(rawValue.trim())) throw new Error("Ingresa un valor numérico mayor que 0, sin separadores de miles.");
+    const valor = Number(rawValue.trim().replace(",", "."));
+    if (!Number.isFinite(valor) || valor <= 0) throw new Error("El valor debe ser un número finito mayor que 0.");
+    parametros.valor = valor;
+  }
+  return { nombre: rawName.trim(), tipo: tipo as RuleType, parametros, severidad: severidad as RuleSeverity, activa: active === "true" };
 }
 
 export function parseThreshold(value: unknown): number {

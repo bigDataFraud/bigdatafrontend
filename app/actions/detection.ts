@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, apiRequest, requireAdministrator } from "../lib/admin-api";
-import { isRuleId, parseRules, parseRule, parseThreshold } from "../lib/detection";
+import { isRuleId, newRulePayload, parseRules, parseRule, parseThreshold } from "../lib/detection";
 
 export type DetectionState = {
   status: "idle" | "success" | "error";
@@ -66,4 +66,24 @@ export async function toggleRule(_previous: DetectionState, data: FormData): Pro
   }
   revalidatePath("/admin/deteccion");
   return { status: "success", message: "Estado de la regla actualizado." };
+}
+
+export async function createRule(_previous: DetectionState, data: FormData): Promise<DetectionState> {
+  try {
+    const { token } = await requireAdministrator();
+    let body;
+    try { body = newRulePayload(data); }
+    catch (error) { return { status: "error", message: error instanceof Error ? error.message : "Revisa los datos de la regla." }; }
+    const saved = parseRule(await apiRequest("/admin/reglas", token, { method: "POST", body, expectedStatus: 201 }));
+    if (saved.nombre !== body.nombre || saved.tipo !== body.tipo || saved.severidad !== body.severidad ||
+      saved.activa !== body.activa || saved.parametros.valor !== body.parametros.valor) throw new Error("Unexpected rule response");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/");
+    const status = error instanceof ApiError ? error.status : undefined;
+    if (status === 403 || status === 429) return failure(error);
+    return { status: "error", message: status === 400 ? "El backend rechazó la regla. Revisa el tipo, la severidad y el valor requerido." :
+      "No pudimos confirmar la creación. Cierra esta ventana y recarga el catálogo antes de reintentar para evitar reglas duplicadas." };
+  }
+  revalidatePath("/admin/deteccion");
+  return { status: "success", message: "Regla creada correctamente. Ya está disponible en el listado de detección." };
 }

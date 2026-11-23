@@ -14,7 +14,8 @@ function load(path, context = {}) {
   return sandbox.exports;
 }
 
-const transactions = load("../app/lib/transactions.ts");
+const predictions = load("../app/lib/prediction.ts");
+const transactions = load("../app/lib/transactions.ts", { require: () => predictions });
 const metrics = load("../app/lib/metrics.ts");
 const userId = "11111111-1111-4111-8111-111111111111";
 const clientId = "22222222-2222-4222-8222-222222222222";

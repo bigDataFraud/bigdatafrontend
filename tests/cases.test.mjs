@@ -13,7 +13,8 @@ function load(path, context = {}) {
   return sandbox.exports;
 }
 
-const cases = load("../app/lib/cases.ts");
+const predictions = load("../app/lib/prediction.ts");
+const cases = load("../app/lib/cases.ts", { require: () => predictions });
 const metrics = load("../app/lib/metrics.ts");
 const caseId = "5f89354c-f828-4c8c-912a-5ed58ecda070";
 const operatorId = "11111111-1111-4111-8111-111111111111";

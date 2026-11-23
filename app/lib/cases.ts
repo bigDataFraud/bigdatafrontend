@@ -1,17 +1,13 @@
+import { parsePrediction, type Prediction, type RuleSnapshot } from "./prediction";
+
 export type CaseResolution = "Fraude confirmado" | "Falso positivo";
 export type CaseRecord = {
   id: string; transaccionId: string; estado: "Abierto" | "Cerrado";
   resolucion: CaseResolution | null; comentario: string | null; operadorId: string | null;
   revisadoEn: string | null; creadoEn: string;
 };
-export type CaseRule = {
-  id: string; nombre: string; tipo: string; parametros: Record<string, unknown>;
-  severidad: "informativa" | "alta" | "critica";
-};
-export type CasePrediction = {
-  puntajeRiesgo: number; resultado: "Sospechosa" | "Sin alerta"; versionModelo: string;
-  umbralAplicado: number; reglasActivadas: CaseRule[];
-};
+export type CaseRule = RuleSnapshot;
+export type CasePrediction = Prediction;
 export type CaseDetail = CaseRecord & {
   transaccion: {
     id: string; clienteId: string; monto: string; fechaHora: string; categoria: string;
@@ -84,24 +80,6 @@ export function parseCaseRecord(value: unknown): CaseRecord {
     comentario: record.comentario, operadorId: record.operadorId, revisadoEn: record.revisadoEn, creadoEn: record.creadoEn };
 }
 
-function parsePrediction(value: unknown): CasePrediction | null {
-  if (value === null) return null;
-  if (!value || typeof value !== "object") throw new Error("Invalid prediction");
-  const prediction = value as CasePrediction;
-  const probability = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
-  if (!probability(prediction.puntajeRiesgo) || !probability(prediction.umbralAplicado) ||
-    !["Sospechosa", "Sin alerta"].includes(prediction.resultado) || typeof prediction.versionModelo !== "string" ||
-    !Array.isArray(prediction.reglasActivadas)) throw new Error("Invalid prediction");
-  const reglasActivadas = prediction.reglasActivadas.map((rule) => {
-    if (!rule || !isCaseId(rule.id) || typeof rule.nombre !== "string" || typeof rule.tipo !== "string" ||
-      !["informativa", "alta", "critica"].includes(rule.severidad) ||
-      !rule.parametros || typeof rule.parametros !== "object" || Array.isArray(rule.parametros)) throw new Error("Invalid rule snapshot");
-    return { id: rule.id, nombre: rule.nombre, tipo: rule.tipo, parametros: rule.parametros, severidad: rule.severidad };
-  });
-  return { puntajeRiesgo: prediction.puntajeRiesgo, resultado: prediction.resultado,
-    versionModelo: prediction.versionModelo, umbralAplicado: prediction.umbralAplicado, reglasActivadas };
-}
-
 export function parseCaseDetail(value: unknown): CaseDetail {
   const record = parseCaseRecord(value);
   const transaction = (value as CaseDetail).transaccion;
@@ -114,7 +92,7 @@ export function parseCaseDetail(value: unknown): CaseDetail {
     id: transaction.id, clienteId: transaction.clienteId, monto: transaction.monto, fechaHora: transaction.fechaHora,
     categoria: transaction.categoria, canal: transaction.canal, origen: transaction.origen,
     comercio: { id: transaction.comercio.id, nombre: transaction.comercio.nombre },
-    prediccion: parsePrediction(transaction.prediccion),
+    prediccion: parsePrediction(transaction.prediccion, true),
   } };
 }
 
