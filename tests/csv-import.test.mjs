@@ -18,7 +18,12 @@ function load(path, context = {}) {
 }
 
 const predictions = load("../app/lib/prediction.ts");
-const transactions = load("../app/lib/transactions.ts", { require: () => predictions });
+const cases = load("../app/lib/cases.ts", { require: () => predictions });
+const transactions = load("../app/lib/transactions.ts", { require: (name) => {
+  if (name === "./cases") return cases;
+  if (name === "./prediction") return predictions;
+  throw new Error(`Unexpected import ${name}`);
+} });
 const metrics = load("../app/lib/metrics.ts");
 const jobId = "44444444-4444-4444-8444-444444444444";
 const clientId = "22222222-2222-4222-8222-222222222222";

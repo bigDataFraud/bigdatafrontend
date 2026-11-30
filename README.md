@@ -189,6 +189,12 @@ datos del backend.
 - El listado usa `GET /transacciones`, paginación y los filtros reales de ID,
   fechas de transacción, resultado o estado. Pendiente/Error se envían como
   `estado`, no como resultados de predicción.
+- La columna «Revisión» muestra el veredicto del operador incluido en el `caso`
+  de cada transacción: «En revisión» mientras el caso está abierto, y «Fraude
+  confirmado» o «Falso positivo» cuando está cerrado, con la fecha de revisión y
+  el comentario del operador. La resolución es definitiva y el usuario final no
+  puede modificarla; las transacciones sin caso muestran «Sin caso». El ID del
+  operador no se expone en la interfaz.
 - La nueva transacción envía solo `{ comercioId, monto, canal }` a `POST /transacciones`.
   Exige HTTP 202. Monto COP >0 y ≤500000000, máximo dos decimales.
   Categoría según el comercio seleccionado (no se envía) y canal editable con

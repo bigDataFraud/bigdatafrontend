@@ -22,8 +22,8 @@ function load(path, dependencies = {}) {
 }
 
 const predictions = load("../app/lib/prediction.ts");
-const transactions = load("../app/lib/transactions.ts", { "./prediction": predictions });
 const cases = load("../app/lib/cases.ts", { "./prediction": predictions });
+const transactions = load("../app/lib/transactions.ts", { "./prediction": predictions, "./cases": cases });
 const clientId = "22222222-2222-4222-8222-222222222222";
 const merchantId = "33333333-3333-4333-8333-333333333333";
 const ruleId = "44444444-4444-4444-8444-444444444444";
@@ -33,7 +33,7 @@ const rulesDecision = {
 };
 const modelDecision = { origenDecision: "modelo", resultado: "Sin alerta", puntajeRiesgo: 0.2, versionModelo: "v1", umbralAplicado: 0.5, reglasActivadas: [] };
 const transaction = { id: "TX-0000001", clienteId: clientId, comercioId: merchantId, monto: "2000000.00", fechaHora: "2026-11-22T10:00:00-05:00", categoria: "shopping_net", canal: "en_linea", origen: "manual", estadoAnalisis: "analizada", errorAnalisis: null,
-  comercio: { id: merchantId, nombre: "Tienda", categoria: "shopping_net" }, prediccion: rulesDecision };
+  comercio: { id: merchantId, nombre: "Tienda", categoria: "shopping_net" }, prediccion: rulesDecision, caso: null };
 const caseDetail = { id: "55555555-5555-4555-8555-555555555555", transaccionId: transaction.id, estado: "Abierto", resolucion: null, comentario: null, operadorId: null, revisadoEn: null, creadoEn: transaction.fechaHora, transaccion: transaction };
 
 test("transaction pages accept critical rule decisions without score, threshold or AI version", () => {
@@ -92,6 +92,28 @@ test("user details label rules explicitly and never display a fabricated model o
   assert.doesNotMatch(html, /Riesgo:|Modelo:|0%|null/);
   const model = renderToStaticMarkup(createElement(PredictionSummary, { prediction: predictions.parsePrediction(modelDecision) }));
   assert.match(model, /Modelo: v1/);
+});
+
+test("end-user case verdict displays the resolution, date and operator comment", () => {
+  const { CaseVerdict } = load("../app/ui/user/case-verdict.tsx", {
+    "../../lib/cases": cases,
+    "../../lib/transactions": transactions,
+  });
+  const closed = { ...caseDetail, estado: "Cerrado", resolucion: "Falso positivo", comentario: "Compra verificada con el cliente",
+    operadorId: "66666666-6666-4666-8666-666666666666", revisadoEn: "2026-11-22T13:00:00-05:00" };
+  const html = renderToStaticMarkup(createElement(CaseVerdict, { caso: closed }));
+  assert.match(html, /Falso positivo/);
+  assert.match(html, /Comentario del operador/);
+  assert.match(html, /Compra verificada con el cliente/);
+  assert.match(html, /2026/);
+  assert.doesNotMatch(html, /66666666-6666-4666-8666-666666666666/);
+
+  const open = renderToStaticMarkup(createElement(CaseVerdict, { caso: caseDetail }));
+  assert.match(open, /En revisión/);
+  assert.doesNotMatch(open, /Comentario del operador/);
+
+  const none = renderToStaticMarkup(createElement(CaseVerdict, { caso: null }));
+  assert.match(none, /Sin caso/);
 });
 
 test("operator rule evidence shows historical snapshots without formatting a null threshold", () => {

@@ -15,15 +15,28 @@ function load(path, context = {}) {
 }
 
 const predictions = load("../app/lib/prediction.ts");
-const transactions = load("../app/lib/transactions.ts", { require: () => predictions });
+const cases = load("../app/lib/cases.ts", { require: () => predictions });
+const transactions = load("../app/lib/transactions.ts", {
+  require: (name) => {
+    if (name === "./cases") return cases;
+    if (name === "./prediction") return predictions;
+    throw new Error(`Unexpected import ${name}`);
+  },
+});
 const metrics = load("../app/lib/metrics.ts");
 const userId = "11111111-1111-4111-8111-111111111111";
 const clientId = "22222222-2222-4222-8222-222222222222";
 const merchantId = "33333333-3333-4333-8333-333333333333";
 const jobId = "44444444-4444-4444-8444-444444444444";
+const caseId = "55555555-5555-4555-8555-555555555555";
+const operatorId = "66666666-6666-4666-8666-666666666666";
 const merchant = { id: merchantId, nombre: "Tienda", categoria: "shopping_net" };
 const transaction = { id: "TX-0000001", clienteId: clientId, comercioId: merchantId, monto: "459900.00", fechaHora: "2026-01-28T12:02:00-05:00",
-  categoria: merchant.categoria, canal: "en_linea", origen: "manual", estadoAnalisis: "pendiente", errorAnalisis: null, prediccion: null, comercio: merchant };
+  categoria: merchant.categoria, canal: "en_linea", origen: "manual", estadoAnalisis: "pendiente", errorAnalisis: null, prediccion: null, caso: null, comercio: merchant };
+const openCase = { id: caseId, transaccionId: transaction.id, estado: "Abierto", resolucion: null, comentario: null,
+  operadorId: null, revisadoEn: null, creadoEn: "2026-01-28T12:02:01-05:00" };
+const closedCase = { ...openCase, estado: "Cerrado", resolucion: "Falso positivo", comentario: "Compra verificada con el cliente",
+  operadorId: operatorId, revisadoEn: "2026-01-28T13:00:00-05:00" };
 
 function harness({ role = "USUARIO_FINAL", clienteId = clientId, token = "jwt", mutationStatus = 202, mutationError, current = transaction, offline = false } = {}) {
   const requests = [], revalidated = [];
@@ -110,6 +123,49 @@ test("pending and error are never displayed as Sin alerta, including a missing p
   assert.equal(transactions.transactionOutcome({ ...transaction, estadoAnalisis: "analizada" }), "Sin resultado");
   assert.equal(transactions.canRetry({ ...transaction, estadoAnalisis: "error" }), true);
   assert.equal(transactions.canRetry({ ...transaction, estadoAnalisis: "error", prediccion: { resultado: "Sospechosa" } }), false);
+});
+
+test("end-user transactions expose only the read-only case verdict and its comment", () => {
+  assert.equal(transactions.parseTransaction(transaction).caso, null);
+  assert.equal(transactions.caseVerdictLabel(null), "Sin caso");
+  assert.equal(transactions.caseVerdictTone(null), "unknown");
+
+  const open = transactions.parseTransaction({ ...transaction, caso: openCase });
+  assert.equal(open.caso.estado, "Abierto");
+  assert.equal(open.caso.resolucion, null);
+  assert.equal(open.caso.comentario, null);
+  assert.equal(open.caso.revisadoEn, null);
+  assert.equal(transactions.caseVerdictLabel(open.caso), "En revisión");
+  assert.equal(transactions.caseVerdictTone(open.caso), "pending");
+
+  const closed = transactions.parseTransaction({ ...transaction, caso: closedCase });
+  assert.equal(closed.caso.estado, "Cerrado");
+  assert.equal(closed.caso.resolucion, "Falso positivo");
+  assert.equal(closed.caso.comentario, "Compra verificada con el cliente");
+  assert.equal(closed.caso.revisadoEn, closedCase.revisadoEn);
+  assert.equal(transactions.caseVerdictLabel(closed.caso), "Falso positivo");
+  assert.equal(transactions.caseVerdictTone(closed.caso), "clear");
+  assert.equal(closed.caso.operadorId, undefined);
+  assert.equal(closed.caso.id, undefined);
+  assert.equal(closed.caso.transaccionId, undefined);
+
+  const fraud = transactions.parseTransaction({ ...transaction, caso: { ...closedCase, resolucion: "Fraude confirmado" } });
+  assert.equal(transactions.caseVerdictLabel(fraud.caso), "Fraude confirmado");
+  assert.equal(transactions.caseVerdictTone(fraud.caso), "suspicious");
+});
+
+test("embedded case verdicts must belong to the transaction and be well formed", () => {
+  assert.throws(() => transactions.parseTransaction({ ...transaction, caso: { ...openCase, transaccionId: "TX-0000002" } }));
+  assert.throws(() => transactions.parseTransaction({ ...transaction, caso: { ...closedCase, comentario: "" } }));
+  assert.throws(() => transactions.parseTransaction({ ...transaction, caso: { ...closedCase, resolucion: "Sin alerta" } }));
+  assert.throws(() => transactions.parseTransaction({ ...transaction, caso: undefined }));
+});
+
+test("transaction list reads keep the case verdict and comment available", async () => {
+  const { transactionsApi } = harness({ current: { ...transaction, caso: closedCase } });
+  const page = await transactionsApi.getTransactions("jwt", clientId, transactions.transactionsQuery({}));
+  assert.equal(page.items[0].caso.resolucion, "Falso positivo");
+  assert.equal(page.items[0].caso.comentario, "Compra verificada con el cliente");
 });
 
 test("every final-user operation rejects administrator and operator roles before reading or writing transactions", async () => {

@@ -434,7 +434,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8eafff; outline-
 .transactions-table-panel > .table-pagination { margin: 14px 12px 0; }
 .transactions-table-panel > .panel-note { margin-left: 12px; margin-right: 12px; }
 .transactions-table-scroll { overflow-x: auto; border-radius: 12px 12px 0 0; }
-.transactions-table { width: 100%; min-width: 490px; border-collapse: collapse; text-align: left; font-size: 11px; }
+.transactions-table { width: 100%; min-width: 620px; border-collapse: collapse; text-align: left; font-size: 11px; }
 .transactions-table th, .transactions-table td { padding: 13px 10px; border-bottom: 1px solid #dce4ed; vertical-align: middle; line-height: 16px; }
 .transactions-table thead th { padding-top: 12px; padding-bottom: 12px; background: #f3f6fb; font-size: 10px; font-weight: 700; }
 .transactions-table tbody th { font-size: 10px; font-weight: 500; white-space: nowrap; }
@@ -446,6 +446,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #8eafff; outline-
 .transaction-pending { color: #82530b; background: #fff1c7; }
 .transaction-unknown { color: #53647d; background: #e9eef4; }
 .transaction-outcome { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.case-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 210px; }
+.case-verdict-date { font-size: 9px; line-height: 13px; color: #63718a; white-space: nowrap; }
+.case-verdict-comment { max-width: 200px; font-size: 10px; line-height: 15px; color: #63718a; }
+.case-verdict-comment summary { cursor: pointer; color: #1747bc; }
+.case-verdict-comment p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .retry-transaction-form .outline-button { font-size: 9px; padding: 4px; }
 .retry-transaction-form .form-message { font-size: 10px; line-height: 15px; padding: 6px; margin-top: 7px; max-width: 190px; }
 .transaction-row-details { font-size: 10px; line-height: 15px; color: #63718a; margin-top: 6px; }

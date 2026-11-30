@@ -1,14 +1,23 @@
+import { parseCaseRecord, type CaseResolution } from "./cases";
 import { parsePrediction, type Prediction } from "./prediction";
 
 export type AnalysisState = "pendiente" | "analizada" | "error";
 export type TransactionFilter = "" | "Sospechosa" | "Sin alerta" | "pendiente" | "error";
 export type Merchant = { id: string; nombre: string; categoria: string };
 export type MerchantsPage = { items: Merchant[]; total: number; page: number; limit: number };
+export type TransactionCase = {
+  estado: "Abierto" | "Cerrado";
+  resolucion: CaseResolution | null;
+  comentario: string | null;
+  revisadoEn: string | null;
+};
+export type CaseVerdictTone = "unknown" | "pending" | "suspicious" | "clear";
 export type Transaction = {
   id: string; clienteId: string; comercioId: string; monto: string; fechaHora: string; categoria: string;
   canal: string; origen: string; estadoAnalisis: AnalysisState; errorAnalisis: string | null;
   comercio: Merchant;
   prediccion: Prediction | null;
+  caso: TransactionCase | null;
 };
 export type TransactionsPage = { items: Transaction[]; total: number; page: number; limit: number };
 export type TransactionsQuery = { page: number; limit: number; buscar: string; filtro: TransactionFilter; desde: string; hasta: string };
@@ -91,6 +100,14 @@ export function parseMerchantsPage(value: unknown): MerchantsPage {
   return { items: data.items.map(parseMerchant), total: data.total, page: data.page, limit: data.limit };
 }
 
+function parseTransactionCase(value: unknown, transactionId: string): TransactionCase | null {
+  if (value === null) return null;
+  const record = parseCaseRecord(value);
+  if (record.transaccionId !== transactionId) throw new Error("Invalid transaction case");
+  // Do not expose operator identity or internal fields to the end user.
+  return { estado: record.estado, resolucion: record.resolucion, comentario: record.comentario, revisadoEn: record.revisadoEn };
+}
+
 export function parseTransaction(value: unknown): Transaction {
   if (!value || typeof value !== "object") throw new Error("Invalid transaction");
   const item = value as Transaction;
@@ -103,9 +120,22 @@ export function parseTransaction(value: unknown): Transaction {
   const comercio = parseMerchant(item.comercio);
   if (comercio.id !== item.comercioId) throw new Error("Invalid transaction merchant");
   const prediccion = parsePrediction(item.prediccion);
+  const caso = parseTransactionCase(item.caso, item.id);
   return { id: item.id, clienteId: item.clienteId, comercioId: item.comercioId, monto: item.monto, fechaHora: item.fechaHora,
     categoria: item.categoria, canal: item.canal, origen: item.origen, estadoAnalisis: item.estadoAnalisis,
-    errorAnalisis: item.errorAnalisis, comercio, prediccion };
+    errorAnalisis: item.errorAnalisis, comercio, prediccion, caso };
+}
+
+export function caseVerdictLabel(caso: TransactionCase | null): string {
+  if (!caso) return "Sin caso";
+  if (caso.estado === "Abierto") return "En revisión";
+  return caso.resolucion ?? "En revisión";
+}
+
+export function caseVerdictTone(caso: TransactionCase | null): CaseVerdictTone {
+  if (!caso) return "unknown";
+  if (caso.estado === "Abierto") return "pending";
+  return caso.resolucion === "Fraude confirmado" ? "suspicious" : "clear";
 }
 
 export function parseTransactionsPage(value: unknown): TransactionsPage {
